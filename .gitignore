@@ -3,3 +3,11 @@ optim_logs/
 **/__pycache__
 **/.DS_Store
 **/.vscode
+/relso.egg-info
+/.ipynb_checkpoints
+.idea/
+data/promelt/
+embs.ipynb
+relso_model_weights/
+/end2end_logs/
+/notebooks/.ipynb_checkpoints/

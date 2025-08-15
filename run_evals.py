@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import torch
 import torch.nn as nn
 
-import relso.grad.models as hmodels
+# import relso.grad.models as hmodels
 import relso.data as hdata
 
 from relso.optim import utils, optim_algs
@@ -64,7 +64,7 @@ if __name__ == '__main__':
                                 project=cl_args.project_name,
                                 log_model=False,
                                 save_dir=save_dir,
-                                offline=False)
+                                offline=True)
 
     wandb_logger.log_hyperparams(cl_args.__dict__)
     wandb_logger.experiment.log({"logging timestamp":date_suffix})

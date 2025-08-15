@@ -44,16 +44,17 @@ class BaseModel(pl.LightningModule):
     def training_step(self, batch, batch_idx):
 
         preds, targets = self.shared_step(batch)
-
+        print("Preds: ", preds)
+        print("Targets: ", targets)
+        print(preds[0].shape, targets[0].shape)
         assert len(preds) == len(targets), f"preds: {len(preds)} targs: {len(targets)}"
-
         train_loss, train_loss_logs = self.loss_function(
             predictions=preds, targets=targets
         )
 
         train_loss_logs = self.relabel(train_loss_logs, "train_")
 
-        # result = pl.TrainResult(minimize=train_loss)
+        # result = pl.TrainResult(minimize=tr   ain_loss)
         self.log_dict(train_loss_logs, on_step=True, on_epoch=False)
 
         return train_loss

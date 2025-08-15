@@ -95,7 +95,7 @@ pip install -e .
  ```bash
 # GPU training
 python train_relso.py  --data gifford
-
+python train_relso.py  --data promelt --n_gpus 1 # my custom Tm dataset
 # CPU training
 python train_relso.py  --data gifford --cpu
 ```
@@ -146,7 +146,8 @@ python run_optim.py --weights <path to ckpt file>/model_state.ckpt --embeddings 
 ```
 ---
 
-
+# Evaluation 
+`python run_evals.py --model relso1 --dataset promelt --weights ./train_logs/relso/promelt/2025-08-14-14-33-18/model_state.ckpt`
 
 ## Original data sources
 
@@ -154,4 +155,3 @@ python run_optim.py --weights <path to ckpt file>/model_state.ckpt --embeddings 
 - GB1: https://elifesciences.org/articles/16965#data
 - GFP: https://figshare.com/articles/dataset/Local_fitness_landscape_of_the_green_fluorescent_protein/3102154
 - TAPE: https://github.com/songlab-cal/tape#data
-

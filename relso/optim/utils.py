@@ -8,22 +8,22 @@ from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 from mpl_toolkits.mplot3d import Axes3D
 from scipy.interpolate import griddata
-
+from relso.nn.models import relso1
 
 import torch 
 import torch.nn as nn
 import pytorch_lightning as pl
 from pytorch_lightning.callbacks.early_stopping import EarlyStopping
 
-import relso.nn.models as hmodels
+# import relso.nn.models as hmodels
 import relso.utils.eval_utils as heval_utils
 
 def import_model_from_ckpt(model_name, path_to_ckpt_file):
 
     # get model
-    proto_model = hmodels.str2model(model_name)
+    # proto_model = hmodels.str2model(model_name)
 
-    loaded_model = proto_model.load_from_checkpoint(path_to_ckpt_file)
+    loaded_model = relso1.load_from_checkpoint(path_to_ckpt_file)
 
     print(f'loaded {model_name} model from {path_to_ckpt_file}')
 
@@ -350,5 +350,3 @@ def plot_embedding_end_points(embeddings, fitness, optim_embeddings, algo_name, 
     
     if wandb_logger:
         wandb_logger.experiment.log({f'LSO ending points {algo_name}': wandb.Image(plt)})
-
-

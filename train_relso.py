@@ -10,7 +10,7 @@ import pytorch_lightning as pl
 from pytorch_lightning import Trainer
 from pytorch_lightning.loggers import WandbLogger
 from pytorch_lightning.callbacks.early_stopping import EarlyStopping
-
+import torch
 from relso.nn.models import relso1
 import relso.data as hdata
 from relso.utils import eval_utils
@@ -19,7 +19,7 @@ from relso.utils import eval_utils
 ########################
 # CONSTANTS
 ########################
-
+torch.set_float32_matmul_precision('medium')
 
 def str2bool(v):
     if isinstance(v, bool):
@@ -74,7 +74,7 @@ if __name__ == "__main__":
     parser.add_argument("--wl2norm", default=False, type=str2bool)
 
     parser.add_argument("--lr", default=2e-5, type=float)
-    parser.add_argument("--n_epochs", default=400, type=int)
+    parser.add_argument("--n_epochs", default=1, type=int)
     parser.add_argument("--n_gpus", default=0, type=int)
     parser.add_argument("--dev", default=False, type=str2bool)
     parser.add_argument("--seq_len", default=0, type=int)
@@ -122,9 +122,9 @@ if __name__ == "__main__":
     wandb_logger = WandbLogger(
         name=f"run_relso_{cl_args.dataset}",
         project=cl_args.project_name,
-        log_model=True,
+        log_model=False,
         save_dir=save_dir,
-        offline=False,
+        offline=True,
     )
 
     wandb_logger.log_hyperparams(cl_args.__dict__)
@@ -152,6 +152,7 @@ if __name__ == "__main__":
         batch_size=cl_args.batch_size,
         seqdist_cutoff=cl_args.seqdist_cutoff,
     )
+    print(dir(data))
 
     cl_args.seq_len = data.seq_len
 
@@ -265,7 +266,7 @@ if __name__ == "__main__":
 
     predictions_list = [x[1] for x in [train_outputs, valid_outputs, test_outputs]]
     recon_list = [x[0] for x in [train_outputs, valid_outputs, test_outputs]]
-    seqd_list = [data.train_split_seqd, data.valid_split_seqd, data.test_split_seqd]
+    # seqd_list = [data.train_split_seqd, data.valid_split_seqd, data.test_split_seqd] error on tape dataset
 
     # ------------------------------------------------
     # EMBEDDING EVALUATION

@@ -5,12 +5,14 @@ for loading data into model-ready dataloaders
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
-
+from sklearn.preprocessing import MinMaxScaler
+import numpy as np
 import torch
 from torch.utils.data import  DataLoader
 import pytorch_lightning as pl
 
 from relso.utils import data_utils
+from relso.utils.data_utils import crop_or_pad_seq
 
 # ---------------------
 # CONSTANTS
@@ -309,6 +311,127 @@ class MutData(pl.LightningDataModule):
         return DataLoader(self.test_split, batch_size=self.batch_size, shuffle = shuffle_bool)
 
 
+# ----------------------------
+# ProMelt data class
+# ----------------------------
+class ProMeltData(pl.LightningDataModule):
+    def __init__(self, data_dir=ROOT_DATA_DIR,
+                 dataset='ProMelt',
+                 task='next-step',
+                 batch_size=100,
+                 seqdist_cutoff=None):
+        super().__init__()
+        self.data_dir = data_dir
+        self.dataset = dataset
+        self.batch_size = batch_size
+        self.seqdist_cutoff = seqdist_cutoff
+        self.scaler = MinMaxScaler()
+        self.train_data_file = 'train_promelt_seq_filter.csv'.format(dataset)
+        self.test_data_file = 'test_promelt_seq_filter.csv'.format(dataset)
+        self.valid_data_file = 'val_promelt_seq_filter.csv'.format(dataset)
+
+        # check task
+        assert task in ['recon', 'next-step']
+        self.task = task
+
+        print(f'loading dataset: {self.dataset} from: {self.data_dir}')
+        self._prepare_data()
+
+        print(f'setting up task: {self.task}')
+        self._setup_task()
+
+        print('setting up splits')
+        self.setup()
+
+    def _prepare_data(self):
+        # Load CSVs
+        train_df = pd.read_csv(str(self.data_dir + 'promelt/' + self.train_data_file))[['sequence', 'Tm']]
+        test_df = pd.read_csv(str(self.data_dir + 'promelt/' + self.test_data_file))[['sequence', 'Tm']]
+        valid_df = pd.read_csv(str(self.data_dir + 'promelt/' + self.valid_data_file))[['sequence', 'Tm']]
+
+        # Extract sequences and Tm
+        train_seqs, train_fitness = data_utils.load_raw_promelt_data(train_df)
+        test_seqs, test_fitness = data_utils.load_raw_promelt_data(test_df)
+        valid_seqs, valid_fitness = data_utils.load_raw_promelt_data(valid_df)
+
+        # Fit scaler on training labels only
+        self.scaler.fit(train_fitness.reshape(-1, 1))
+
+        # Transform all splits
+        train_fitness = torch.from_numpy(self.scaler.transform(train_fitness.reshape(-1, 1))).float()
+        test_fitness = torch.from_numpy(self.scaler.transform(test_fitness.reshape(-1, 1))).float()
+        valid_fitness = torch.from_numpy(self.scaler.transform(valid_fitness.reshape(-1, 1))).float()
+
+        # Store
+        self.raw_train_tup = (train_seqs, train_fitness)
+        self.raw_test_tup = (test_seqs, test_fitness)
+        self.raw_valid_tup = (valid_seqs, valid_fitness)
+
+        self.train_N = train_fitness.shape[0]
+        self.test_N = test_fitness.shape[0]
+        self.valid_N = valid_fitness.shape[0]
+
+        self.seq_len = 512
+        print(f'train/test/valid sizes: {(self.train_N, self.test_N, self.valid_N)}')
+        print(f'seq len: {self.seq_len}')
+
+    def _setup_task(self):
+        def crop_pad_list(seq_list):
+            return torch.stack([crop_or_pad_seq(seq, 512) for seq in seq_list])
+
+        if self.task == 'next-step':
+            train_data = crop_pad_list([rep[:-1] for rep in self.raw_train_tup[0]])
+            train_targets = crop_pad_list([rep[1:] for rep in self.raw_train_tup[0]])
+
+            test_data = crop_pad_list([rep[:-1] for rep in self.raw_test_tup[0]])
+            test_targets = crop_pad_list([rep[1:] for rep in self.raw_test_tup[0]])
+
+            valid_data = crop_pad_list([rep[:-1] for rep in self.raw_valid_tup[0]])
+            valid_targets = crop_pad_list([rep[1:] for rep in self.raw_valid_tup[0]])
+
+        elif self.task == 'recon':
+            train_data = crop_pad_list(self.raw_train_tup[0])
+            train_targets = crop_pad_list(self.raw_train_tup[0])
+
+            test_data = crop_pad_list(self.raw_test_tup[0])
+            test_targets = crop_pad_list(self.raw_test_tup[0])
+
+            valid_data = crop_pad_list(self.raw_valid_tup[0])
+            valid_targets = crop_pad_list(self.raw_valid_tup[0])
+
+        # fitness stays the same
+        train_fitness = self.raw_train_tup[1]
+        test_fitness = self.raw_test_tup[1]
+        valid_fitness = self.raw_valid_tup[1]
+        self.train_dataset = torch.utils.data.TensorDataset(train_data, train_targets, train_fitness)
+        self.valid_dataset = torch.utils.data.TensorDataset(valid_data, valid_targets, valid_fitness)
+        self.test_dataset = torch.utils.data.TensorDataset(test_data, test_targets, test_fitness)
+        # self.train_dataset = list(zip(train_data, train_targets, train_fitness))
+        # self.test_dataset = list(zip(test_data, test_targets, test_fitness))
+        # self.valid_dataset = list(zip(valid_data, valid_targets, valid_fitness))
+
+    def setup(self, stage=None):
+
+        # Assign train/val datasets for use in dataloaders
+        # if stage == 'fit' or stage is None:
+        # split into train and validation splits
+        print("setting up train and validation splits")
+        self.train_split, self.valid_split = self.train_dataset, self.valid_dataset
+
+        # # Assign test dataset for use in dataloader(s)
+        # if stage == 'test' or stage is None:
+        print ("setting up test split")
+        self.test_split = self.test_dataset
+
+    def train_dataloader(self, shuffle_bool=True):
+        return DataLoader(self.train_split, batch_size=self.batch_size, shuffle=shuffle_bool)
+
+    def valid_dataloader(self, shuffle_bool=False):
+        return DataLoader(self.valid_split, batch_size=self.batch_size, shuffle=shuffle_bool)
+
+    def test_dataloader(self, shuffle_bool=False):
+        return DataLoader(self.test_split, batch_size=self.batch_size, shuffle=shuffle_bool)
+
 
 # ----------------------------
 # TAPE data class
@@ -453,6 +576,9 @@ def str2data(dataset_name):
 
     elif dataset_name == 'TAPE':
         data = TAPE
+
+    elif dataset_name == 'promelt':
+        data = ProMeltData
 
     else:
         raise NotImplementedError(f'{dataset_name} not implemented')

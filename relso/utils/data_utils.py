@@ -4,7 +4,7 @@ Helper functions for data processing
 """
 import numpy as np
 import torch
-
+from torch.nn.utils.rnn import pad_sequence
 #-----------
 # CoNSTANTS
 # -----------
@@ -64,6 +64,26 @@ IND2SEQ = {ind: AA for AA, ind in SEQ2IND.items()}
 # FUNCTIONS
 # -----------
 
+def crop_or_pad_seq(seq, target_length=512, padding_value=SEQ2IND["J"]):
+    length = seq.size(0)
+    if length > target_length:
+        return seq[:target_length]
+    elif length < target_length:
+        pad_len = target_length - length
+        padding = torch.full((pad_len,), padding_value, dtype=seq.dtype)
+        return torch.cat([seq, padding], dim=0)
+    else:
+        return seq
+
+def collate_fn(batch):
+    data, targets, fitness = zip(*batch)
+
+    data = pad_sequence(data, batch_first=True, padding_value=SEQ2IND["J"])
+    targets = pad_sequence(targets, batch_first=True, padding_value=SEQ2IND["J"])
+    fitness = torch.stack(fitness)
+
+    return data, targets, fitness
+
 """ Get padded sequence from indices """
 def inds_to_seq(seq):
     return [IND2SEQ[i] for i in seq]
@@ -71,7 +91,6 @@ def inds_to_seq(seq):
 """ Get indices of sequence """
 def seq_to_inds(seq):
     return [SEQ2IND[i] for i in seq]
-
 """ Get one-hot representation of padded sequence"""
 def get_rep(seq):
     temp = torch.tensor([ENCODING[element] for element in seq])
@@ -154,6 +173,18 @@ def load_raw_tape_data(input_data):
     reps = torch.cat([x.type("torch.LongTensor").unsqueeze(dim=0) for x in reps])
     
     return reps,targets
+
+
+def load_raw_promelt_data(input_data):
+    targs = input_data.iloc[:, 1].to_numpy()
+    targets = torch.tensor(targs, dtype=torch.float32).unsqueeze(1)
+
+    reps = []
+    seqs = list(input_data.iloc[:, 0])
+    for seq in seqs:
+        reps.append(torch.tensor(seq_to_inds(seq), dtype=torch.long))
+    reps = [x.type(torch.LongTensor) for x in reps]
+    return reps, targets
 
 def load_alphabet_dict(alphabet_loc):
     with open(alphabet_loc) as f: 
