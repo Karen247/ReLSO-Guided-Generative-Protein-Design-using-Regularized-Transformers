@@ -74,7 +74,7 @@ if __name__ == "__main__":
     parser.add_argument("--wl2norm", default=False, type=str2bool)
 
     parser.add_argument("--lr", default=2e-5, type=float)
-    parser.add_argument("--n_epochs", default=1, type=int)
+    parser.add_argument("--n_epochs", default=400, type=int)
     parser.add_argument("--n_gpus", default=0, type=int)
     parser.add_argument("--dev", default=False, type=str2bool)
     parser.add_argument("--seq_len", default=0, type=int)

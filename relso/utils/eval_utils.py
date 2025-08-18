@@ -295,100 +295,86 @@ def get_all_smoothness_values(targets_list, seqs_list,  embeddings_list, wandb_l
 
 
     print("fitness smoothness values")
-    fit_smooth_vals = [get_fit_smoothness(A_mat_list[i], targets_list[i]) for i in range(3)]
+    fit_smooth_vals = [get_fit_smoothness(A_mat_list[i], targets_list[i]) for i in range(len(targets_list))]
 
-    wandb_logger.log_metrics({'train_smooth_fb_k5': fit_smooth_vals[0]})
-    wandb_logger.log_metrics({'valid_smooth_fb_k5': fit_smooth_vals[1]})
-    wandb_logger.log_metrics({'test_smooth_fb_k5': fit_smooth_vals[2]})
+    # wandb_logger.log_metrics({'train_smooth_fb_k5': fit_smooth_vals[0]})
+    wandb_logger.log_metrics({'valid_smooth_fb_k5': fit_smooth_vals[0]})
+    wandb_logger.log_metrics({'test_smooth_fb_k5': fit_smooth_vals[1]})
 
 
     print("seq smoothness values")
-    seq_smooth_vals = [get_seq_smoothness(A_mat_list[i], seqs_list[i]) for i in range(3)]
+    seq_smooth_vals = [get_seq_smoothness(A_mat_list[i], seqs_list[i]) for i in range(len(seqs_list))]
 
-    wandb_logger.log_metrics({'train_smooth_sb_k5': seq_smooth_vals[0]})
-    wandb_logger.log_metrics({'valid_smooth_sb_k5': seq_smooth_vals[1]})
-    wandb_logger.log_metrics({'test_smooth_sb_k5': seq_smooth_vals[2]})
-
-
-
+    # wandb_logger.log_metrics({'train_smooth_sb_k5': seq_smooth_vals[0]})
+    wandb_logger.log_metrics({'valid_smooth_sb_k5': seq_smooth_vals[0]})
+    wandb_logger.log_metrics({'test_smooth_sb_k5': seq_smooth_vals[1]})
 
 
 
 def get_all_fitness_pred_metrics(targets_list, predictions_list, wandb_logger):
+    valid_targs, test_targs = targets_list
+    valid_fit_pred, test_fit_pred = predictions_list
 
-    train_targs, valid_targs, test_targs = targets_list
-    train_fit_pred, valid_fit_pred, test_fit_pred = predictions_list
+    # Pearson R
+    print("Calculating Pearson R")
+    valid_p_r_val = get_pearson_r2(valid_targs.numpy().flatten(), valid_fit_pred.numpy().flatten())
+    test_p_r_val = get_pearson_r2(test_targs.numpy().flatten(), test_fit_pred.numpy().flatten())
 
-    # R2
-    print("calculating pearson r ")
-    train_p_r_val = get_pearson_r2(train_targs.numpy().flatten(),
-                        train_fit_pred.numpy().flatten())
-    wandb_logger.experiment.log({"train pearson r":train_p_r_val})
+    wandb_logger.experiment.log({"valid pearson r": valid_p_r_val})
+    wandb_logger.experiment.log({"test pearson r": test_p_r_val})
 
-    valid_p_r_val = get_pearson_r2(valid_targs.numpy().flatten(),
-                        valid_fit_pred.numpy().flatten())
-    wandb_logger.experiment.log({"valid pearson r":valid_p_r_val})
+    print(f"Valid Pearson R: {valid_p_r_val}")
+    print(f"Test Pearson R: {test_p_r_val}")
 
-    test_p_r_val = get_pearson_r2(test_targs.numpy().flatten(),
-                        test_fit_pred.numpy().flatten())
-    wandb_logger.experiment.log({"test pearson r":test_p_r_val})
+    # Spearman R
+    print("Calculating Spearman R")
+    valid_s_r_val = get_spearman_r2(valid_targs.numpy().flatten(), valid_fit_pred.numpy().flatten())
+    test_s_r_val = get_spearman_r2(test_targs.numpy().flatten(), test_fit_pred.numpy().flatten())
 
+    wandb_logger.experiment.log({"valid spearman r": valid_s_r_val})
+    wandb_logger.experiment.log({"test spearman r": test_s_r_val})
 
-
-    print("calculating spearman r ")
-    train_s_r_val = get_spearman_r2(train_targs.numpy().flatten(),
-                        train_fit_pred.numpy().flatten())
-    wandb_logger.experiment.log({"train spearman r":train_s_r_val})
-
-    valid_s_r_val = get_spearman_r2(valid_targs.numpy().flatten(),
-                        valid_fit_pred.numpy().flatten())
-    wandb_logger.experiment.log({"valid spearman r":valid_s_r_val})
-
-    test_s_r_val = get_spearman_r2(test_targs.numpy().flatten(),
-                        test_fit_pred.numpy().flatten())
-    wandb_logger.experiment.log({"test spearman r ":test_s_r_val})
-
+    print(f"Valid Spearman R: {valid_s_r_val}")
+    print(f"Test Spearman R: {test_s_r_val}")
 
     # MSE
-    print("calculating R2 ")
-    train_mse = nn.MSELoss()(train_fit_pred.squeeze(), train_targs.squeeze())
-    wandb_logger.log_metrics({'train_enrichment_mse':train_mse.numpy()})
-
+    print("Calculating MSE")
     valid_mse = nn.MSELoss()(valid_fit_pred.squeeze(), valid_targs.squeeze())
-    wandb_logger.log_metrics({'valid_enrichment_mse':valid_mse.numpy()})
-
     test_mse = nn.MSELoss()(test_fit_pred.squeeze(), test_targs.squeeze())
-    wandb_logger.log_metrics({'test_enrichment_mse':test_mse.numpy()})
 
-    # L1
-    print("calculating L1 ")
-    train_l1 = nn.L1Loss()(train_fit_pred.squeeze(), train_targs.squeeze())
-    wandb_logger.log_metrics({'train_enrichment_l1':train_l1.numpy()})
+    wandb_logger.log_metrics({'valid_enrichment_mse': valid_mse.item()})
+    wandb_logger.log_metrics({'test_enrichment_mse': test_mse.item()})
 
+    print(f"Valid MSE: {valid_mse.item()}")
+    print(f"Test MSE: {test_mse.item()}")
+
+    # L1 Loss
+    print("Calculating L1 Loss")
     valid_l1 = nn.L1Loss()(valid_fit_pred.squeeze(), valid_targs.squeeze())
-    wandb_logger.log_metrics({'valid_enrichment_l1':valid_l1.numpy()})
-
     test_l1 = nn.L1Loss()(test_fit_pred.squeeze(), test_targs.squeeze())
-    wandb_logger.log_metrics({'test_enrichment_l1':test_l1.numpy()})
 
+    wandb_logger.log_metrics({'valid_enrichment_l1': valid_l1.item()})
+    wandb_logger.log_metrics({'test_enrichment_l1': test_l1.item()})
 
+    print(f"Valid L1: {valid_l1.item()}")
+    print(f"Test L1: {test_l1.item()}")
 
 def get_all_recon_pred_metrics(targets_list, predictions_list, wandb_logger):
 
-    train_targs, valid_targs, test_targs = targets_list
-    train_fit_pred, valid_fit_pred, test_fit_pred = predictions_list
+    valid_targs, test_targs = targets_list
+    valid_fit_pred, test_fit_pred = predictions_list
 
     # R2
     print("calculating CE ")
-    train_CE_val = nn.CrossEntropyLoss()(predictions_list[0], targets_list[0])
+    # train_CE_val = nn.CrossEntropyLoss()(predictions_list[0], targets_list[0])
 
     wandb_logger.experiment.log({"train CE":train_CE_val})
 
-    valid_CE_val = nn.CrossEntropyLoss()(predictions_list[1], targets_list[1])
+    valid_CE_val = nn.CrossEntropyLoss()(predictions_list[0], targets_list[0])
 
     wandb_logger.experiment.log({"valid CE":valid_CE_val})
 
-    test_CE_val = nn.CrossEntropyLoss()(predictions_list[2], targets_list[2])
+    test_CE_val = nn.CrossEntropyLoss()(predictions_list[1], targets_list[1])
 
     wandb_logger.experiment.log({"test CE":test_CE_val})
 

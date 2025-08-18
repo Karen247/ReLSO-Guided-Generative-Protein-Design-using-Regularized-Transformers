@@ -147,7 +147,9 @@ python run_optim.py --weights <path to ckpt file>/model_state.ckpt --embeddings 
 ---
 
 # Evaluation 
-`python run_evals.py --model relso1 --dataset promelt --weights ./train_logs/relso/promelt/2025-08-14-14-33-18/model_state.ckpt`
+```bash
+python run_evals.py --model relso1 --dataset promelt --weights ./train_logs/relso/promelt/2025-08-14-14-33-18/model_state.ckpt
+```
 
 ## Original data sources
 
